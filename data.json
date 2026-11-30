@@ -223,7 +223,8 @@
           }
         ],
         "attendanceBonus": 2,
-        "volunteerBonus": 2
+        "volunteerBonus": 2,
+        "baselineMode": "best"
       }
     }
   ],
@@ -563,6 +564,6 @@
       }
     ]
   },
-  "_savedAt": 1796067536225,
+  "_savedAt": 1796069166370,
   "_logo": null
 }
