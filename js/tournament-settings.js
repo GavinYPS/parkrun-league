@@ -141,6 +141,7 @@ function buildSettingsPanel(tid) {
     + '<div class="ss-label u-mb-0">&#9201; Band Scoring (A–G)</div>'
     + '<button class="btn btn-sm btn-danger u-btn-xs" onclick="resetBandTable(' + tid + ')">Reset</button>'
     + '</div>'
+    + '<div style="display:flex;align-items:center;gap:8px;margin-bottom:.5rem;flex-wrap:wrap;"><span class="u-sub-12"><b>Baseline used for scoring</b></span><select onchange="updateBaselineMode(' + tid + ',this.value)" style="padding:5px 8px;font-size:13px;max-width:260px;"><option value="start"' + (s.baselineMode !== 'best' ? ' selected' : '') + '>Start of tournament baseline</option><option value="best"' + (s.baselineMode === 'best' ? ' selected' : '') + '>Best time so far (updates when beaten)</option></select></div>'
     + '<p class="u-hint-11-sm">Each box is the <b>most seconds</b> slower or faster than the runner&rsquo;s baseline PR that still earns those points; the next tier starts where the previous one ends. Blank = tier not used. The line under each band spells out the ranges currently in force.</p>'
     + '<div style="border:1px solid var(--border);border-radius:var(--radius-sm);overflow:hidden;overflow-x:auto;" id="bands-list-' + tid + '">' + bandRows + '</div>'
     + '</div>'
@@ -262,6 +263,7 @@ function resetBandTable(tid) {
 function updateAttendanceBonus(tid, val) { var t = getTournament(tid); if (t) t.settings.attendanceBonus = parseInt(val) || 0; }
 function updateVolunteerBonus(tid, val) { var t = getTournament(tid); if (t) t.settings.volunteerBonus = parseInt(val) || 0; }
 function updateVolunteerMax(tid, val) { var t = getTournament(tid); if (t) t.settings.volunteerMaxSessions = parseInt(val) || 0; }
+function updateBaselineMode(tid, val) { var t = getTournament(tid); if (t) t.settings.baselineMode = val === 'best' ? 'best' : 'start'; }
 function updateWildcardBonus(tid, val) { var t = getTournament(tid); if (t) t.settings.wildcardBonus = parseInt(val) || 0; }
 function updateTier(tid, i, field, val) { var t = getTournament(tid); if (!t) return; t.settings.bonusTiers[i][field] = parseInt(val) || 0; }
 function removeTier(tid, i) { if (!confirm('Remove this tier?')) return; var t = getTournament(tid); if (!t) return; t.settings.bonusTiers.splice(i, 1); var p = document.getElementById('settings-panel-' + tid); if (p) p.innerHTML = buildSettingsPanel(tid); }

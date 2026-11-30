@@ -41,7 +41,7 @@ function renderLeaderboard() {
         } else if (rd.actualSec != null) {
           // Racer: attendance bonus + band points
           attendancePts += (ts.attendanceBonus || 0);
-          var baseline = getTournamentBaselinePb(r.id, parseInt(tid));
+          var baseline = getEventBaselinePb(r.id, parseInt(tid), ev);
           if (baseline != null && isParkrun(parseInt(tid)) && r.band) {
             var bResult = getBandPtsForRunner(rd.actualSec - baseline, r.band, ts);
             bandPts += bResult.pts;
@@ -121,9 +121,10 @@ function showRunnerSummary(rid) {
         else if (rd.volunteer) { what = '<span style="color:var(--green);">Volunteered</span>'; }
         else if (rd.actualSec != null) {
           what = '<b class="text-mono">' + sTime(rd.actualSec) + '</b>';
-          if (base != null) { var dl = rd.actualSec - base; what += ' <span style="font-size:11px;color:' + (dl < 0 ? 'var(--green)' : dl > 0 ? 'var(--red)' : 'var(--text3)') + ';">' + (dl < 0 ? '−' : '+') + sTime(Math.abs(dl)) + '</span>'; }
+          var evBase = getEventBaselinePb(r.id, t.id, ev);
+          if (evBase != null) { var dl = rd.actualSec - evBase; what += ' <span style="font-size:11px;color:' + (dl < 0 ? 'var(--green)' : dl > 0 ? 'var(--red)' : 'var(--text3)') + ';">' + (dl < 0 ? '−' : '+') + sTime(Math.abs(dl)) + '</span>'; }
           if (best == null || rd.actualSec < best) best = rd.actualSec;
-          if (base != null && isParkrun(t.id) && r.band) { var bp = getBandPtsForRunner(rd.actualSec - base, r.band, ts).pts; pts = (bp > 0 ? '+' : '') + bp; }
+          if (evBase != null && isParkrun(t.id) && r.band) { var bp = getBandPtsForRunner(rd.actualSec - evBase,r.band, ts).pts; pts = (bp > 0 ? '+' : '') + bp; }
         } else return;
         rows += '<tr><td>' + (ev.date ? fmtDate(ev.date) : '') + '</td><td>' + ev.locationName.split(' ')[0] + ' #' + ev.runNumber + '</td><td>' + what + '</td><td class="text-right">' + pts + '</td></tr>';
       });

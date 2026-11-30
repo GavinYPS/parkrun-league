@@ -20,7 +20,7 @@ function exportCSV(type) {
       var t = getTournament(ev.tournamentId); var ts = getTournamentSettings(ev.tournamentId); var res = S.results[ev.id] || {};
       S.runners.forEach(function(r) {
         var rd = res[r.id] || {}; var attended = isAttended(rd); var actual = attended ? (rd.actualSec != null ? rd.actualSec : null) : null;
-        var baseline = getTournamentBaselinePb(r.id, ev.tournamentId) || r.pbSec; var diff = (actual != null && baseline != null) ? actual - baseline : null; var bp = diff != null ? getBandPts(diff, ts) : null;
+        var baseline = getEventBaselinePb(r.id, ev.tournamentId, ev) || r.pbSec; var diff = (actual != null && baseline != null) ? actual - baseline : null; var bp = diff != null ? getBandPts(diff, ts) : null;
         rows.push([t ? t.name : '', ev.locationName, ev.runNumber, ev.date || '', r.name, 'A' + r.rid, baseline != null ? sTime(baseline) : '', actual != null ? sTime(actual) : '', diff != null ? diff : '', bp != null ? bp.pts : '', attended ? 'Yes' : 'No']);
       });
     });

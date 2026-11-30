@@ -38,3 +38,15 @@ function getTournamentBaselinePb(rId, tid) {
   if (entry && entry.baselineSec != null) return entry.baselineSec;
   return getRunnerPb(rId, getTournamentActivityType(tid));
 }
+
+// Baseline a given event is scored against. Normally the tournament's start baseline; when the tournament has
+// settings.baselineMode === 'best', it is the start baseline or the runner's best earlier race time in the tournament, whichever is faster.
+function getEventBaselinePb(rId, tid, ev) {
+  var base = getTournamentBaselinePb(rId, tid);
+  if (!ev || getTournamentSettings(tid).baselineMode !== 'best') return base;
+  S.events.filter(function(e) { return e.tournamentId === tid && !e.wildcard && e.id !== ev.id && ((e.date || '').localeCompare(ev.date || '') || e.runNumber - ev.runNumber) < 0; }).forEach(function(e) {
+    var rd = (S.results[e.id] || {})[rId];
+    if (rd && !rd.volunteer && rd.actualSec != null && (base == null || rd.actualSec < base)) base = rd.actualSec;
+  });
+  return base;
+}

@@ -67,7 +67,7 @@ function renderEtResultRows(evId) {
     var rd = res[r.id] || {};
     var isVolunteer = rd.volunteer === true || (isAttended(rd) && rd.actualSec == null);
     var actual = rd.actualSec != null ? rd.actualSec : null;
-    var baseline = getTournamentBaselinePb(r.id, ev ? ev.tournamentId : null);
+    var baseline = getEventBaselinePb(r.id, ev ? ev.tournamentId : null, ev);
     var diff = (actual != null && baseline != null) ? actual - baseline : null;
 
     // Points breakdown for this event
