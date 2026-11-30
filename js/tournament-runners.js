@@ -22,7 +22,16 @@ function renderRunnersPanel(tid, editMode) {
   } else {
     var rows2 = S.runners.filter(function(r) { return !r.archived; }).map(function(r) {
       var isIn = isEnrolled(tid, r.id); var entry = getTournamentRunnerEntry(tid, r.id); var suggested = (entry && entry.baselineSec != null) ? entry.baselineSec : getRunnerPb(r.id, actType);
+      // Not yet in this tournament: if the runner beat their PB in an earlier tournament, suggest that best time as the baseline (and its band)
+      var priorBest = null;
+      var cutoff = new Date(); cutoff.setMonth(cutoff.getMonth() - 6); cutoff = cutoff.toISOString().substring(0,10);   // only times from the last 6 months
+      if (!isIn) S.events.forEach(function(e) { if (e.tournamentId === tid || e.wildcard || !e.date || e.date < cutoff || getTournamentActivityType(e.tournamentId) !== actType) return; var rd = (S.results[e.id] || {})[r.id]; if (rd && !rd.volunteer && rd.actualSec != null && (priorBest == null || rd.actualSec < priorBest)) priorBest = rd.actualSec; });
+      // Club rule: baseline is the best time from the last 6 months, so it can be slower than the saved PB (runner returning)
+      var oldSuggested = suggested;
+      if (priorBest != null) suggested = priorBest;
       var suggestedBand = isParkrun(tid) ? suggestBand(suggested) : null;
+      // Prompt whenever the baseline's band is not the runner's band
+      var bandChangeNote = (suggestedBand && suggestedBand !== r.band) ? '<div style="font-size:11px;color:var(--orange);">' + (priorBest != null && priorBest !== oldSuggested ? 'Best in last 6 months ' + sTime(priorBest) + (oldSuggested != null ? ' (was ' + sTime(oldSuggested) + ')' : '') : 'Baseline ' + sTime(suggested)) + ' fits band ' + suggestedBand + ', runner is band ' + (r.band || 'not set') + '</div>' : '';
       var bandOpts = '<option value="">—</option>' + BAND_LABELS.map(function(b) { return '<option value="' + b + '" ' + (r.band === b ? 'selected' : '') + '>Band ' + b + '</option>'; }).join('');
       var bandHtml = isParkrun(tid)
         ? '<div style="display:flex;flex-direction:column;gap:3px;align-items:flex-end;">'
@@ -35,6 +44,7 @@ function renderRunnersPanel(tid, editMode) {
         + '<label for="enroll-cb-' + tid + '-' + r.id + '" style="flex:1;font-size:15px;font-weight:700;cursor:pointer;">' + r.name + (showPkId && r.rid ? ' <span style="font-weight:400;font-size:12px;color:var(--text3);">A' + r.rid + '</span>' : '') + '</label>'
         + '<div style="display:flex;align-items:center;gap:6px;"><span class="u-muted-11">' + label + ' baseline</span><input type="time" id="enroll-baseline-' + tid + '-' + r.id + '" step="1" value="' + (suggested != null ? sHMS(suggested) : '') + '" style="max-width:130px;" oninput="autoEnrollOnBaseline(' + tid + ',' + r.id + ');updateEnrollBandSuggestion(\'' + tid + '\',' + r.id + ')"/></div>'
         + bandHtml
+        + (bandChangeNote ? '<div style="flex-basis:100%;text-align:right;">' + bandChangeNote + '</div>' : '')
         + '</div>';
     }).join('');
     panel.innerHTML = '<div class="card card-accent u-mb-0"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.75rem;"><div class="card-title u-mb-0">Club Runners</div><div style="display:flex;gap:6px;"><button class="btn btn-sm btn-primary" onclick="saveRunnersPanel(' + tid + ')">Save</button><button class="btn btn-sm" onclick="renderRunnersPanel(' + tid + ',false)">Cancel</button></div></div><p style="font-size:12px;color:var(--text3);margin-bottom:.75rem;">Tick runners to include them. Each needs a <strong>' + label + ' baseline</strong>. Band changes update the global profile.</p>' + (S.runners.length ? rows2 : '<div class="notice">No runners added yet.</div>') + '</div>';
