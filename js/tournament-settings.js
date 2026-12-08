@@ -10,8 +10,8 @@ function toggleTournamentSettings(tid) {
 
 function bandCaptionHtml(brackets, band) {
   var cap = [];
-  brackets.filter(function(b){ return b.minFaster != null; }).sort(function(a,b){ return b.pts - a.pts; }).forEach(function(b){ cap.push((b.maxFaster == null ? b.minFaster + 's+' : b.minFaster + '–' + b.maxFaster + 's') + ' faster &rarr; <b>' + b.pts + '</b>'); });
-  brackets.filter(function(b){ return b.slowerFrom != null; }).sort(function(a,b){ return a.slowerFrom - b.slowerFrom; }).forEach(function(b){ cap.push(b.slowerFrom + '–' + b.slowerTo + 's slower &rarr; <b>' + b.pts + '</b>'); });
+  brackets.filter(function(b){ return b.slowerFrom != null; }).sort(function(a,b){ return a.pts - b.pts; }).forEach(function(b){ cap.push(b.slowerFrom + '–' + b.slowerTo + 's slower &rarr; <b>' + b.pts + '</b>'); });
+  brackets.filter(function(b){ return b.minFaster != null; }).sort(function(a,b){ return a.pts - b.pts; }).forEach(function(b){ cap.push((b.maxFaster == null ? b.minFaster + 's+' : b.minFaster + '–' + b.maxFaster + 's') + ' faster &rarr; <b>' + b.pts + '</b>'); });
   return '<b>Band ' + band + ':</b> ' + cap.join(' &nbsp;&middot;&nbsp; ') + ' &nbsp;&middot;&nbsp; otherwise 0';
 }
 

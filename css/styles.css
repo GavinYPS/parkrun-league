@@ -175,6 +175,8 @@ table tbody tr:hover{background:var(--bg3)}
 .help-need-row{width:100%;padding:8px 10px;background:none;border:0;border-bottom:1px solid var(--border);color:var(--text2);font:inherit;font-size:14px;cursor:pointer}
 .help-need-row b{font-family:'Barlow Condensed',sans-serif;font-size:20px;font-weight:800;color:var(--orange);line-height:1}
 .help-need-row span:nth-child(2){color:var(--text);font-variant-numeric:tabular-nums}
+.help-need-row.fast{box-shadow:inset 3px 0 0 var(--green)}.help-need-row.slow{box-shadow:inset 3px 0 0 var(--red)}
+.help-need-row.fast .vs{color:var(--green);font-weight:600}.help-need-row.slow .vs{color:var(--red);font-weight:600}
 .help-need-row:hover{background:var(--bg3)}
 .help-need-row.hit{background:var(--orange-dim);box-shadow:inset 3px 0 0 var(--orange)}
 .help-seg[data-narrow]{font-size:11px;letter-spacing:-.03em}
