@@ -89,10 +89,11 @@ function helpOne() {
   if (sc && mk && sc.scrollWidth > sc.clientWidth) sc.scrollLeft = mk.offsetLeft - sc.clientWidth / 2;
   var need = helpNeed(bs, band, table), t = bs + d;
   document.getElementById('help-need').innerHTML = '<div class="help-need-head"><span>Points</span><span>Finish in</span><span>Against baseline</span></div>'
-    + need.slice().reverse().map(function(r) {
+    + need.slice().reverse().map(function(r, i, all) {
       var when = r.from == null ? sTime(r.to) + ' or quicker' : r.from === r.to ? sTime(r.to) : sTime(r.from) + ' – ' + sTime(r.to);
       var hit = (r.from == null || t >= r.from) && t <= r.to, slow = r.diff > 0;
-      return '<button class="help-need-row ' + (slow ? 'slow' : 'fast') + (hit ? ' hit' : '') + '" onclick="helpPick(' + r.diff + ')"><b>' + r.pts + '</b><span>' + when + '</span><span class="vs">' + (slow ? '&#9660; ' : '&#9650; ') + r.vs + '</span></button>';
+      var sec = (i === 0 || (all[i - 1].diff > 0) !== slow) ? '<div class="help-need-sec ' + (slow ? 'slow' : 'fast') + '">' + (slow ? '&#9660; Slower than your baseline &ndash; you still score points' : '&#9650; Faster than your baseline') + '</div>' : '';
+      return sec + '<button class="help-need-row ' + (slow ? 'slow' : 'fast') + (hit ? ' hit' : '') + '" onclick="helpPick(' + r.diff + ')"><b>' + r.pts + '</b><span>' + when + '</span><span class="vs">' + (slow ? '&#9660; ' : '&#9650; ') + r.vs + '</span></button>';
     }).join('')
     + '<p class="help-note">Finish slower than ' + sTime(bs + (table[band].filter(function(b) { return b.slowerTo != null; }).reduce(function(m, b) { return Math.max(m, b.slowerTo); }, 0))) + ' and the race scores 0 speed points. Click a row to move the slider to the slowest time in that tier.</p>';
 }

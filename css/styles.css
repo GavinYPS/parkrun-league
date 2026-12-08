@@ -177,6 +177,9 @@ table tbody tr:hover{background:var(--bg3)}
 .help-need-row span:nth-child(2){color:var(--text);font-variant-numeric:tabular-nums}
 .help-need-row.fast{box-shadow:inset 3px 0 0 var(--green)}.help-need-row.slow{box-shadow:inset 3px 0 0 var(--red)}
 .help-need-row.fast .vs{color:var(--green);font-weight:600}.help-need-row.slow .vs{color:var(--red);font-weight:600}
+.help-need-sec{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;padding:6px 10px;margin-top:6px}
+.help-need-sec.slow{color:var(--red);background:var(--red-bg)}.help-need-sec.fast{color:var(--green);background:rgba(106,176,76,.08)}
+.help-need-row.slow{background:var(--red-bg)}
 .help-need-row:hover{background:var(--bg3)}
 .help-need-row.hit{background:var(--orange-dim);box-shadow:inset 3px 0 0 var(--orange)}
 .help-seg[data-narrow]{font-size:11px;letter-spacing:-.03em}
