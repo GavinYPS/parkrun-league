@@ -182,7 +182,7 @@ test('slower range cells show negative numbers, faster stay positive', () => {
   const app = appWithTournament();
   const html = app.bandCaptionHtml(A(app), 'A', app.btCols(app.S.tournaments[0].settings));
   assert.ok(html.includes('bt-r-s">−45 to −20<'));
-  assert.ok(html.includes('bt-r-s">−19 to 0<'));
+  assert.ok(html.includes('bt-r-s">−19 to −1<'));
   assert.ok(html.includes('bt-r-f">0–20<'));
 });
 
@@ -209,4 +209,13 @@ test('undo puts settings, bands and ranges back to how they were when the panel 
   assert.strictEqual(JSON.stringify(app.S.tournaments[0].settings.bandTable), before);
   assert.strictEqual(app.BAND_LABELS.join(''), 'ABCDEFG');
   assert.strictEqual(app.resetBandTable, undefined, 'the Reset-to-defaults action is gone');
+});
+
+test('on-baseline is a faster-tier result, and the range row says so', () => {
+  const app = appWithTournament();
+  const s = app.S.tournaments[0].settings;
+  assert.strictEqual(app.getBandPtsForRunner(0, 'A', s).pts, 2);   // 0s counts as the lowest faster tier
+  const html = app.bandCaptionHtml(A(app), 'A', app.btCols(s));
+  assert.ok(html.includes('bt-r-s">−19 to −1<'), 'slower starts at 1s');
+  assert.strictEqual((html.match(/bt-r-div/g) || []).length, 1, 'one divider, before the first faster level');
 });

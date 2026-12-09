@@ -37,14 +37,14 @@ function bandCaptionHtml(brackets, band, cols) {
   // A level with no tier that sits between two used levels is a skipped level (e.g. no 3pt between 2pt and 4pt).
   function cell(list, pts, isSlower, usedPts) {
     var b = list.find(function(x){ return x.pts === pts; });
-    if (b) return '<span class="bt-r ' + (isSlower ? 'bt-r-s' : 'bt-r-f') + '">' + (isSlower ? '−' + b.slowerTo + ' to ' + (b.slowerFrom ? '−' + b.slowerFrom : '0') : (b.maxFaster == null ? b.minFaster + '+' : b.minFaster + '–' + b.maxFaster)) + '</span>';
+    if (b) return '<span class="bt-r ' + (isSlower ? 'bt-r-s' : 'bt-r-f') + '">' + (isSlower ? '−' + b.slowerTo + ' to ' + '−' + Math.max(1, b.slowerFrom) : (b.maxFaster == null ? b.minFaster + '+' : b.minFaster + '–' + b.maxFaster)) + '</span>';
     var between = usedPts.some(function(p){ return p < pts; }) && usedPts.some(function(p){ return p > pts; });
     return '<span class="bt-r bt-r-gap' + (between ? ' bt-r-skip' : '') + '"' + (between ? ' title="No ' + pts + 'pt tier: the levels either side of it cover the range"' : '') + '>' + (between ? 'skipped' : '–') + '</span>';
   }
   var slUsed = sl.map(function(b){ return b.pts; }), faUsed = fa.map(function(b){ return b.pts; });
   var row = '<div class="bt-grid bt-rng" style="--bt-n:' + (cols.slower.length + cols.faster.length) + ';"><span></span><span class="bt-r bt-r-lab">Range (s)</span>'
     + cols.slower.map(function(p){ return cell(sl, p, true, slUsed); }).join('')
-    + cols.faster.map(function(p){ return cell(fa, p, false, faUsed); }).join('') + '</div>';
+    + cols.faster.map(function(p, k){ var h = cell(fa, p, false, faUsed); return k === 0 ? h.replace('class="bt-r ', 'class="bt-r bt-r-div ') : h; }).join('') + '</div>';
   // Real holes/overlaps between neighbouring tiers (can come from imported or hand-edited data).
   fa.forEach(function(b, k) { var p = fa[k - 1]; if (p && p.maxFaster != null && b.minFaster !== p.maxFaster + 1) warns.push('faster ' + p.pts + 'pt ends at ' + p.maxFaster + 's but ' + b.pts + 'pt starts at ' + b.minFaster + 's'); });
   sl.forEach(function(b, k) { var p = sl[k - 1]; if (p && b.slowerFrom !== p.slowerTo + 1) warns.push('slower ' + p.pts + 'pt ends at ' + p.slowerTo + 's but ' + b.pts + 'pt starts at ' + b.slowerFrom + 's'); });
@@ -180,7 +180,7 @@ function buildSettingsPanel(tid) {
     + '<div class="ss-label u-mb-0">&#9201; Band Scoring (A–G)</div>'
     + '</div>'
     + '<div style="display:flex;align-items:center;gap:8px;margin-bottom:.5rem;flex-wrap:wrap;"><span class="u-sub-12"><b>Baseline used for scoring</b></span><select onchange="updateBaselineMode(' + tid + ',this.value)" style="padding:5px 8px;font-size:13px;max-width:260px;"><option value="start"' + (s.baselineMode !== 'best' ? ' selected' : '') + '>Start of tournament baseline</option><option value="best"' + (s.baselineMode === 'best' ? ' selected' : '') + '>Best time so far (updates when beaten)</option></select></div>'
-    + '<p class="u-hint-11-sm">Each box is the <b>most seconds</b> slower or faster than the runner&rsquo;s baseline PR that still earns those points; the next tier starts where the previous one ends. Blank = tier not used. The line under each band spells out the ranges currently in force.</p>'
+    + '<p class="u-hint-11-sm">Each box is the <b>most seconds</b> slower or faster than the runner&rsquo;s baseline PR that still earns those points; the next tier starts where the previous one ends. Blank = tier not used. A run exactly on baseline (0s) counts as the lowest <b>faster</b> tier; slower starts at 1s. The line under each band spells out the ranges currently in force.</p>'
     + '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:.5rem;align-items:center;">'
     + '<button class="btn btn-sm" onclick="btAddLevel(\'' + tid + '\',\'faster\')">+ Faster level</button>'
     + '<button class="btn btn-sm" onclick="btAddLevel(\'' + tid + '\',\'slower\')">+ Slower level</button>'
