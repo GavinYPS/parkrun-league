@@ -8,11 +8,50 @@ function toggleTournamentSettings(tid) {
   panel.innerHTML = buildSettingsPanel(tid); bodyEl.prepend(panel);
 }
 
-function bandCaptionHtml(brackets, band) {
+// Level columns for a tournament: the saved/default list plus any points value found in its band table, ascending.
+function btCols(s) {
+  var c = s.tierCols || {slower: [0.5, 1], faster: [2, 3, 4, 5, 6, 7, 8]};
+  var sl = c.slower.slice(), fa = c.faster.slice(), tbl = s.bandTable || {};
+  Object.keys(tbl).forEach(function(band) { tbl[band].forEach(function(b) {
+    var arr = b.minFaster != null ? fa : (b.slowerFrom != null ? sl : null);
+    if (arr && arr.indexOf(b.pts) < 0) arr.push(b.pts);
+  }); });
+  var asc = function(a, b) { return a - b; };
+  return {slower: sl.sort(asc), faster: fa.sort(asc)};
+}
+
+// Caption under a band's inputs. With `cols` it also draws the ranges in the same columns as the boxes above
+// (desktop) and lists warnings; the sentence version is what small screens show.
+function bandCaptionHtml(brackets, band, cols) {
   var cap = [];
   brackets.filter(function(b){ return b.slowerFrom != null; }).sort(function(a,b){ return a.pts - b.pts; }).forEach(function(b){ cap.push(b.slowerFrom + '–' + b.slowerTo + 's slower &rarr; <b>' + b.pts + '</b>'); });
   brackets.filter(function(b){ return b.minFaster != null; }).sort(function(a,b){ return a.pts - b.pts; }).forEach(function(b){ cap.push((b.maxFaster == null ? b.minFaster + 's+' : b.minFaster + '–' + b.maxFaster + 's') + ' faster &rarr; <b>' + b.pts + '</b>'); });
-  return '<b>Band ' + band + ':</b> ' + cap.join(' &nbsp;&middot;&nbsp; ') + ' &nbsp;&middot;&nbsp; otherwise 0';
+  var text = '<b>Band ' + band + ':</b> ' + cap.join(' &nbsp;&middot;&nbsp; ') + ' &nbsp;&middot;&nbsp; otherwise 0';
+  if (!cols) return text;
+  var warns = [];
+  var sl = brackets.filter(function(b){ return b.slowerFrom != null; }).sort(function(a,b){ return b.pts - a.pts; });   // nearest baseline first
+  var fa = brackets.filter(function(b){ return b.minFaster != null; }).sort(function(a,b){ return a.pts - b.pts; });
+  // A level with no tier that sits between two used levels is a skipped level (e.g. no 3pt between 2pt and 4pt).
+  function cell(list, pts, isSlower, usedPts) {
+    var b = list.find(function(x){ return x.pts === pts; });
+    if (b) return '<span class="bt-r ' + (isSlower ? 'bt-r-s' : 'bt-r-f') + '">' + (isSlower ? b.slowerFrom + '–' + b.slowerTo : (b.maxFaster == null ? b.minFaster + '+' : b.minFaster + '–' + b.maxFaster)) + '</span>';
+    var between = usedPts.some(function(p){ return p < pts; }) && usedPts.some(function(p){ return p > pts; });
+    if (between) warns.push('no ' + pts + 'pt ' + (isSlower ? 'slower' : 'faster') + ' level');
+    return '<span class="bt-r bt-r-gap' + (between ? ' bt-r-skip' : '') + '"' + (between ? ' title="No ' + pts + 'pt tier: the levels either side of it cover the range"' : '') + '>' + (between ? 'skipped' : '–') + '</span>';
+  }
+  var slUsed = sl.map(function(b){ return b.pts; }), faUsed = fa.map(function(b){ return b.pts; });
+  var row = '<div class="bt-grid bt-rng" style="--bt-n:' + (cols.slower.length + cols.faster.length) + ';"><span></span><span class="bt-r bt-r-lab">seconds</span>'
+    + cols.slower.map(function(p){ return cell(sl, p, true, slUsed); }).join('')
+    + cols.faster.map(function(p){ return cell(fa, p, false, faUsed); }).join('') + '</div>';
+  // Real holes/overlaps between neighbouring tiers (can come from imported or hand-edited data).
+  fa.forEach(function(b, k) { var p = fa[k - 1]; if (p && p.maxFaster != null && b.minFaster !== p.maxFaster + 1) warns.push('faster ' + p.pts + 'pt ends at ' + p.maxFaster + 's but ' + b.pts + 'pt starts at ' + b.minFaster + 's'); });
+  sl.forEach(function(b, k) { var p = sl[k - 1]; if (p && b.slowerFrom !== p.slowerTo + 1) warns.push('slower ' + p.pts + 'pt ends at ' + p.slowerTo + 's but ' + b.pts + 'pt starts at ' + b.slowerFrom + 's'); });
+  if (fa.length && fa[0].minFaster > 0) warns.push('0–' + (fa[0].minFaster - 1) + 's faster scores 0');
+  if (sl.length && sl[0].slowerFrom > 0) warns.push('0–' + (sl[0].slowerFrom - 1) + 's slower scores 0');
+  if (!fa.length) warns.push('no faster levels set, so any faster run scores 0');
+  if (!sl.length) warns.push('no slower levels set, so any slower run scores 0');
+  return row + '<div class="bt-capt-text">' + text + '</div>'
+    + (warns.length ? '<div class="bt-warn">&#9888; ' + warns.join(' &nbsp;&middot;&nbsp; ') + '</div>' : '');
 }
 
 function buildSettingsPanel(tid) {
@@ -38,8 +77,11 @@ function buildSettingsPanel(tid) {
   // Number line: slower tiers left (red), 0 anchor centre, faster tiers right (green)
   // Slower: 0.5pt (needs upper bound only — lower is open), 1pt (upper bound, lower=0)
   // Faster: 2,3,4,5,6,7,8pt (lower bound only — upper is the next tier's lower - 1, or open for 8pt)
-  var SLOWER_TIERS = [0.5, 1];   // displayed right-to-left (closest to 0 first)
-  var FASTER_TIERS = [2,3,4,5,6,7,8];
+  var cols = btCols(s);
+  var SLOWER_TIERS = cols.slower;   // ascending points, so the level nearest the baseline is on the right
+  var FASTER_TIERS = cols.faster;
+  var nCols = SLOWER_TIERS.length + FASTER_TIERS.length;
+  var gridVar = '--bt-n:' + nCols + ';';
   var slowerBg  = 'var(--red-bg)';           var fasterBg  = 'rgba(106,176,76,.08)';
   var slowerCol = 'var(--red)';              var fasterCol = 'var(--green)';
   var inpS = 'padding:3px 4px;font-size:11px;width:100%;text-align:center;font-family:SF Mono,Fira Code,monospace;border-radius:3px;box-sizing:border-box;';
@@ -53,57 +95,52 @@ function buildSettingsPanel(tid) {
       + (readOnly ? ' disabled' : ' onchange="' + onch + '"') + '/></label>';
   }
 
-  // Columns: band | baseline | 0.5pt | 1pt | 2pt | 3pt | 4pt | 5pt | 6pt | 7pt | 8pt
-  var colT = '24px 70px 1fr 1fr 1fr 1fr 1fr 1fr 1fr 1fr 1fr';
-
+  // Columns: band | baseline | slower levels ascending | faster levels ascending (count follows the tournament's levels)
   var bandHdr =
     // Row 1: direction banners
-    '<div class="bt-grid bt-hdr" style="padding:3px 6px 2px;border-bottom:1px solid var(--border2);align-items:center;">'
+    '<div class="bt-grid bt-hdr" style="' + gridVar + 'padding:3px 6px 2px;border-bottom:1px solid var(--border2);align-items:center;">'
     + '<span></span><span></span>'
-    + '<div style="grid-column:span 2;text-align:center;font-size:11px;font-weight:700;color:' + slowerCol + ';background:' + slowerBg + ';border-radius:3px;padding:3px 0;">▼ Slower than baseline</div>'
-    + '<div style="grid-column:span 7;text-align:center;font-size:11px;font-weight:700;color:' + fasterCol + ';background:' + fasterBg + ';border-radius:3px;padding:3px 0;">▲ Faster than baseline</div>'
+    + '<div style="grid-column:span ' + SLOWER_TIERS.length + ';text-align:center;font-size:11px;font-weight:700;color:' + slowerCol + ';background:' + slowerBg + ';border-radius:3px;padding:3px 0;">▼ Slower than baseline</div>'
+    + '<div style="grid-column:span ' + FASTER_TIERS.length + ';text-align:center;font-size:11px;font-weight:700;color:' + fasterCol + ';background:' + fasterBg + ';border-radius:3px;padding:3px 0;">▲ Faster than baseline</div>'
     + '</div>'
-    // Row 2: pt labels
-    + '<div class="bt-grid bt-hdr" style="padding:2px 6px;border-bottom:1px solid var(--border2);align-items:center;">'
+    // Row 2: pt labels (each with a small x to drop that level from every band)
+    + '<div class="bt-grid bt-hdr" style="' + gridVar + 'padding:2px 6px;border-bottom:1px solid var(--border2);align-items:center;">'
     + '<span style="font-size:11px;color:var(--text3);">Band</span>'
     + '<span style="font-size:11px;color:var(--text3);">Baseline</span>'
-    + SLOWER_TIERS.map(function(p){ return '<span style="text-align:center;font-size:12px;font-weight:700;color:' + slowerCol + ';">' + p + 'pt</span>'; }).join('')
-    + FASTER_TIERS.map(function(p){ return '<span style="text-align:center;font-size:12px;font-weight:700;color:' + fasterCol + ';">' + p + 'pt</span>'; }).join('')
+    + SLOWER_TIERS.map(function(p){ return '<span style="text-align:center;font-size:12px;font-weight:700;color:' + slowerCol + ';">' + p + 'pt<button class="bt-x" title="Remove the ' + p + 'pt level from every band" onclick="btRemoveLevel(\'' + tid + '\',\'slower\',' + p + ')">&#10005;</button></span>'; }).join('')
+    + FASTER_TIERS.map(function(p){ return '<span style="text-align:center;font-size:12px;font-weight:700;color:' + fasterCol + ';">' + p + 'pt<button class="bt-x" title="Remove the ' + p + 'pt level from every band" onclick="btRemoveLevel(\'' + tid + '\',\'faster\',' + p + ')">&#10005;</button></span>'; }).join('')
     + '</div>'
     // Row 3: threshold labels
-    + '<div class="bt-grid bt-hdr" style="padding:1px 6px;border-bottom:1px solid var(--border2);align-items:center;">'
+    + '<div class="bt-grid bt-hdr" style="' + gridVar + 'padding:1px 6px;border-bottom:1px solid var(--border2);align-items:center;">'
     + '<span></span><span style="font-size:10px;color:var(--text3);">mm:ss–mm:ss</span>'
-    + '<span style="font-size:10px;color:' + slowerCol + ';text-align:center;">up to s</span>'
-    + '<span style="font-size:10px;color:' + slowerCol + ';text-align:center;">up to s</span>'
+    + SLOWER_TIERS.map(function(p){ return '<span style="font-size:10px;color:' + slowerCol + ';text-align:center;">up to s</span>'; }).join('')
     + FASTER_TIERS.map(function(p){ return '<span style="font-size:10px;color:' + fasterCol + ';text-align:center;">up to s</span>'; }).join('')
     + '</div>';
 
   var bandRows = bandHdr + BAND_LABELS.map(function(band) {
     var range    = BAND_SEC_RANGES[band];
     var brackets = bandTable[band] || [];
-    function getB(pts) { return brackets.find(function(b){ return b.pts === pts; }); }
+    function getB(pts) { return brackets.find(function(b){ return b.pts === pts && b.minFaster != null; }); }
 
-    var h   = getB(0.5) || {};
-    var one = getB(1)   || {};
-
-    var slowerCells =
-      // 0.5pt — upper bound (the most-slower threshold)
-      mkCell(h.slowerTo   != null ? h.slowerTo   : null, 'btSetSlower(\'' + tid + '\',\'' + band + '\',0.5,\'to\',this.value)',   true, false, 0.5)
-      // 1pt — upper bound (closest to 0)
-    + mkCell(one.slowerTo != null ? one.slowerTo : null, 'btSetSlower(\'' + tid + '\',\'' + band + '\',1,\'to\',this.value)',    true, false, 1);
+    var slowerCells = SLOWER_TIERS.map(function(p) {
+      var b = brackets.find(function(x){ return x.pts === p && x.slowerFrom != null; }) || {};
+      return mkCell(b.slowerTo != null ? b.slowerTo : null, 'btSetSlower(\'' + tid + '\',\'' + band + '\',' + p + ',\'to\',this.value)', true, false, p);
+    }).join('');
 
     var fasterCells = FASTER_TIERS.map(function(p) {
       var b = getB(p) || {};
       return mkCell(b.maxFaster != null ? b.maxFaster : null, 'btSetFaster(\'' + tid + '\',\'' + band + '\',' + p + ',\'to\',this.value)', false, false, p);
     }).join('');
 
-    return '<div style="border-bottom:1px solid var(--border);padding:3px 6px 6px;"><div class="bt-grid">'
+    var bi = BAND_LABELS.indexOf(band), prevR = bi > 0 ? BAND_SEC_RANGES[BAND_LABELS[bi - 1]] : null;
+    var rangeWarn = prevR && range[0] !== prevR[1] + 1 ? '<div class="bt-warn">&#9888; ' + (range[0] > prevR[1] + 1 ? 'gap: runners between ' + sTime(prevR[1] + 1) + ' and ' + sTime(range[0] - 1) + ' fall in no band' : 'overlaps band ' + BAND_LABELS[bi - 1] + ' (which ends ' + sTime(prevR[1]) + ')') + '</div>' : '';
+    return '<div style="border-bottom:1px solid var(--border);padding:3px 6px 6px;"><div class="bt-grid" style="' + gridVar + '">'
       + '<span style="font-family:Barlow Condensed,sans-serif;font-weight:800;font-size:15px;color:var(--orange);">' + band + '</span>'
       + '<input type="text" value="' + sTime(range[0]) + '–' + sTime(range[1]) + '" class="text-mono"'
       + ' style="padding:3px 4px;font-size:11px;width:100%;" onchange="updateBandRange(\'' + tid + '\',\'' + band + '\',this.value)"/>'
       + slowerCells
       + fasterCells
-      + '</div><div class="bs-cap" id="bs-cap-' + tid + '-' + band + '">' + bandCaptionHtml(brackets, band) + '</div></div>';
+      + '</div>' + rangeWarn + '<div class="bs-cap" id="bs-cap-' + tid + '-' + band + '">' + bandCaptionHtml(brackets, band, cols) + '</div></div>';
   }).join('');
 
   return '<div class="card card-accent u-mb-0"><div class="card-title">Scoring Settings</div>'
@@ -143,7 +180,19 @@ function buildSettingsPanel(tid) {
     + '</div>'
     + '<div style="display:flex;align-items:center;gap:8px;margin-bottom:.5rem;flex-wrap:wrap;"><span class="u-sub-12"><b>Baseline used for scoring</b></span><select onchange="updateBaselineMode(' + tid + ',this.value)" style="padding:5px 8px;font-size:13px;max-width:260px;"><option value="start"' + (s.baselineMode !== 'best' ? ' selected' : '') + '>Start of tournament baseline</option><option value="best"' + (s.baselineMode === 'best' ? ' selected' : '') + '>Best time so far (updates when beaten)</option></select></div>'
     + '<p class="u-hint-11-sm">Each box is the <b>most seconds</b> slower or faster than the runner&rsquo;s baseline PR that still earns those points; the next tier starts where the previous one ends. Blank = tier not used. The line under each band spells out the ranges currently in force.</p>'
+    + '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:.5rem;align-items:center;">'
+    + '<button class="btn btn-sm" onclick="btAddLevel(\'' + tid + '\',\'faster\')">+ Faster level</button>'
+    + '<button class="btn btn-sm" onclick="btAddLevel(\'' + tid + '\',\'slower\')">+ Slower level</button>'
+    + '<button class="btn btn-sm" onclick="btAddBand(\'' + tid + '\')">+ Band ' + String.fromCharCode(BAND_LABELS[BAND_LABELS.length - 1].charCodeAt(0) + 1) + '</button>'
+    + '<button class="btn btn-sm btn-danger" onclick="btRemoveBand(\'' + tid + '\')">Remove band ' + BAND_LABELS[BAND_LABELS.length - 1] + '</button>'
+    + '</div>'
     + '<div style="border:1px solid var(--border);border-radius:var(--radius-sm);overflow:hidden;overflow-x:auto;" id="bands-list-' + tid + '">' + bandRows + '</div>'
+    + '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:.6rem;">'
+    + '<span class="u-sub-12">Reuse this scoring:</span>'
+    + '<select id="bt-copy-src-' + tid + '" style="padding:5px 8px;font-size:13px;max-width:220px;"><option value="">Copy from another tournament…</option>' + S.tournaments.filter(function(o){ return o.id !== tid && o.settings && o.settings.bandTable; }).map(function(o){ return '<option value="' + o.id + '">' + o.name + '</option>'; }).join('') + '</select>'
+    + '<button class="btn btn-sm" onclick="btCopyFrom(\'' + tid + '\')">Copy</button>'
+    + '<button class="btn btn-sm" onclick="btSetClubDefault(\'' + tid + '\')" title="New tournaments will start with this band scoring">Use for new tournaments</button>'
+    + '</div>'
     + '</div>'
     + '<div style="display:flex;gap:8px;margin-top:1rem;align-items:center;">'
     + '<button class="btn btn-sm btn-primary" onclick="saveSettingsInline(' + tid + ')">Save Settings</button>'
@@ -207,6 +256,7 @@ function updateBandRange(tid, band, val) {
   if (from != null) BAND_SEC_RANGES[band][0] = from;
   if (to   != null) BAND_SEC_RANGES[band][1] = to;
   BAND_TIME_RANGES[band] = sTime(BAND_SEC_RANGES[band][0]) + '-' + sTime(BAND_SEC_RANGES[band][1]);
+  btSaveBandDefs(); persist(); btRefresh(tid);   // ranges used to reset on reload; now saved, and the gap/overlap warnings refresh
 }
 function btSetFaster(tid, band, pts, field, val) {
   // Boxes hold each tier's upper limit; neighbouring tiers re-flow so there are never gaps or overlaps.
@@ -231,27 +281,98 @@ function btSetFaster(tid, band, pts, field, val) {
     var inp = document.querySelector('#bands-list-' + tid + ' input[onchange*="btSetFaster(\'' + tid + '\',\'' + band + '\',' + b.pts + ',"]');
     if (inp && inp !== document.activeElement) inp.value = b.maxFaster != null ? b.maxFaster : '';
   });
-  var c = document.getElementById('bs-cap-' + tid + '-' + band); if (c) c.innerHTML = bandCaptionHtml(tbl, band);
+  var c = document.getElementById('bs-cap-' + tid + '-' + band); if (c) c.innerHTML = bandCaptionHtml(tbl, band, btCols(t.settings));
 }
 function btSetSlower(tid, band, pts, field, val) {
-  // 1pt runs 0..X s slower and 0.5pt starts at X+1, so editing the 1pt box moves the 0.5pt start.
+  // Slower levels chain outwards from the baseline: the highest-points level runs 0..X s slower and the next level
+  // starts at X+1, and so on. Editing a box moves the start of the level beyond it (same re-flow as btSetFaster).
   var t = btEnsureTable(tid); if (!t) return;
   if (!t.settings.bandTable[band]) t.settings.bandTable[band] = [];
   var tbl = t.settings.bandTable[band];
-  var existing = tbl.find(function(b){ return b.pts === pts && b.slowerFrom != null; });
-  if (!existing) { existing = {pts: pts, slowerFrom: 0, slowerTo: 0}; tbl.push(existing); }
-  var sec = parseInt(val);
-  existing.slowerTo = isNaN(sec) ? 0 : sec;
-  if (pts === 1) {
-    existing.slowerFrom = 0;
-    var half = tbl.find(function(b){ return b.pts === 0.5 && b.slowerFrom != null; });
-    if (half) {
-      half.slowerFrom = existing.slowerTo + 1; if (half.slowerTo < half.slowerFrom) half.slowerTo = half.slowerFrom;
-      var inp = document.querySelector('#bands-list-' + tid + ' input[onchange*="btSetSlower(\'' + tid + '\',\'' + band + '\',0.5,"]');
-      if (inp) inp.value = half.slowerTo;
-    }
+  var desc = function(a,b){ return b.pts - a.pts; };
+  var chain = tbl.filter(function(b){ return b.slowerFrom != null; }).sort(desc);
+  var existing = chain.find(function(b){ return b.pts === pts; });
+  var sec = parseInt(val); var blank = isNaN(sec) || val === '';
+  if (blank) { if (existing) tbl.splice(tbl.indexOf(existing), 1); }   // blank = level unused, its neighbours re-flow
+  else {
+    if (!existing) { existing = {pts: pts, slowerFrom: 0, slowerTo: 0}; tbl.push(existing); }
+    existing.slowerTo = sec;
   }
-  var c = document.getElementById('bs-cap-' + tid + '-' + band); if (c) c.innerHTML = bandCaptionHtml(tbl, band);
+  chain = tbl.filter(function(b){ return b.slowerFrom != null; }).sort(desc);
+  chain.forEach(function(b, k) {
+    b.slowerFrom = k === 0 ? 0 : chain[k-1].slowerTo + 1;
+    if (b.slowerTo < b.slowerFrom) b.slowerTo = b.slowerFrom;
+    var inp = document.querySelector('#bands-list-' + tid + ' input[onchange*="btSetSlower(\'' + tid + '\',\'' + band + '\',' + b.pts + ',"]');
+    if (inp && inp !== document.activeElement) inp.value = b.slowerTo;
+  });
+  var c = document.getElementById('bs-cap-' + tid + '-' + band); if (c) c.innerHTML = bandCaptionHtml(tbl, band, btCols(t.settings));
+}
+
+// ── Customising levels and bands ──
+// Levels (point values) belong to the tournament; bands (letters + time ranges) are club-wide because runners are assigned to them.
+function btAddLevel(tid, side) {
+  var t = btEnsureTable(tid); if (!t) return;
+  var v = parseFloat(prompt('Points for the new ' + side + ' level (e.g. ' + (side === 'faster' ? '9' : '0.25') + '):'));
+  if (isNaN(v) || v <= 0) return;
+  var cols = btCols(t.settings);
+  if (cols[side].indexOf(v) >= 0) { alert('There is already a ' + v + 'pt ' + side + ' level.'); return; }
+  cols[side].push(v); cols[side].sort(function(a,b){ return a - b; });
+  t.settings.tierCols = cols;
+  btRefresh(tid);
+}
+function btRemoveLevel(tid, side, pts) {
+  var t = btEnsureTable(tid); if (!t) return;
+  if (!confirm('Remove the ' + pts + 'pt ' + side + ' level from every band in this tournament?')) return;
+  var cols = btCols(t.settings);
+  cols[side] = cols[side].filter(function(p){ return p !== pts; });
+  t.settings.tierCols = cols;
+  var isMine = function(b) { return b.pts === pts && (side === 'faster' ? b.minFaster != null : b.slowerFrom != null); };
+  Object.keys(t.settings.bandTable).forEach(function(band) {
+    var tbl = t.settings.bandTable[band].filter(function(b){ return !isMine(b); });
+    var fa = tbl.filter(function(b){ return b.minFaster != null; }).sort(function(a,b){ return a.pts - b.pts; });
+    fa.forEach(function(b, k) { b.minFaster = k === 0 ? 0 : (fa[k-1].maxFaster == null ? b.minFaster : fa[k-1].maxFaster + 1); });
+    var sl = tbl.filter(function(b){ return b.slowerFrom != null; }).sort(function(a,b){ return b.pts - a.pts; });
+    sl.forEach(function(b, k) { b.slowerFrom = k === 0 ? 0 : sl[k-1].slowerTo + 1; if (b.slowerTo < b.slowerFrom) b.slowerTo = b.slowerFrom; });
+    t.settings.bandTable[band] = tbl;
+  });
+  btRefresh(tid);
+}
+function btSaveBandDefs() {
+  S.bandDefs = {labels: BAND_LABELS.slice(), ranges: JSON.parse(JSON.stringify(BAND_SEC_RANGES))};
+}
+function btAddBand(tid) {
+  var last = BAND_LABELS[BAND_LABELS.length - 1], next = String.fromCharCode(last.charCodeAt(0) + 1);
+  if (next > 'Z') { alert('No more band letters available.'); return; }
+  var r = BAND_SEC_RANGES[last];
+  BAND_LABELS.push(next); BAND_SEC_RANGES[next] = [r[1] + 1, r[1] + 300];
+  BAND_TIME_RANGES[next] = sTime(r[1] + 1) + '-' + sTime(r[1] + 300);
+  S.tournaments.forEach(function(o) { if (o.settings && o.settings.bandTable) o.settings.bandTable[next] = JSON.parse(JSON.stringify(o.settings.bandTable[last] || [])); });   // starts as a copy of the last band
+  btSaveBandDefs(); persist(); btRefresh(tid);
+}
+function btRemoveBand(tid) {
+  if (BAND_LABELS.length <= 1) return;
+  var last = BAND_LABELS[BAND_LABELS.length - 1];
+  if ((JSON.stringify(S.runners) + JSON.stringify(S.tournamentRunners)).indexOf('"band":"' + last + '"') >= 0) { alert('Band ' + last + ' still has runners assigned to it. Move them to another band first.'); return; }
+  if (!confirm('Remove band ' + last + ' (' + BAND_TIME_RANGES[last] + ') from every tournament?')) return;
+  BAND_LABELS.pop(); delete BAND_SEC_RANGES[last]; delete BAND_TIME_RANGES[last];
+  S.tournaments.forEach(function(o) { if (o.settings && o.settings.bandTable) delete o.settings.bandTable[last]; });
+  btSaveBandDefs(); persist(); btRefresh(tid);
+}
+function btCopyFrom(tid) {
+  var sel = document.getElementById('bt-copy-src-' + tid); if (!sel || !sel.value) return;
+  var src = getTournament(parseInt(sel.value)), t = btEnsureTable(tid); if (!src || !t) return;
+  if (!confirm('Replace this tournament\'s band scoring with the one from "' + src.name + '"?')) return;
+  t.settings.bandTable = JSON.parse(JSON.stringify(src.settings.bandTable));
+  t.settings.tierCols = src.settings.tierCols ? JSON.parse(JSON.stringify(src.settings.tierCols)) : undefined;
+  t.settings.baselineMode = src.settings.baselineMode;
+  btRefresh(tid);
+}
+function btSetClubDefault(tid) {
+  var t = btEnsureTable(tid); if (!t) return;
+  if (!confirm('Use this band scoring as the starting point for every new tournament?')) return;
+  S.defaultScoring = {bandTable: JSON.parse(JSON.stringify(t.settings.bandTable)), tierCols: btCols(t.settings), baselineMode: t.settings.baselineMode || 'start'};
+  persist();
+  alert('Saved. New tournaments will start with this scoring (existing ones are unchanged).');
 }
 function resetBandTable(tid) {
   if (!confirm('Reset band scoring to defaults?')) return;

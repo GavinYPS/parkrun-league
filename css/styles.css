@@ -206,11 +206,18 @@ table tbody tr:hover{background:var(--bg3)}
   .tournament-header,.location-header{padding-left:.75rem;padding-right:.75rem}
   .tournament-body{padding:.5rem .6rem .75rem}
 }
-.bt-grid{display:grid;grid-template-columns:24px 70px repeat(9,1fr);gap:2px;align-items:center}
+.bt-grid{display:grid;grid-template-columns:24px 70px repeat(var(--bt-n,9),1fr);gap:2px;align-items:center}
 .bt-cell{display:block;margin:0}.bt-pt{display:none}
+.bt-rng{margin-top:2px}.bt-r{font-size:10px;text-align:center;font-family:SF Mono,Fira Code,monospace;color:var(--text3);white-space:nowrap}
+.bt-r-s{color:var(--red)}.bt-r-f{color:var(--green)}.bt-r-lab{text-align:left;font-family:inherit}
+.bt-r-skip{color:var(--orange);border:1px dashed var(--orange);border-radius:3px;cursor:help;font-family:inherit}
+.bt-capt-text{display:none}
+.bt-warn{font-size:11px;color:var(--orange);margin-top:3px;line-height:1.4}
+.bt-x{background:none;border:0;color:var(--text3);cursor:pointer;font-size:9px;padding:0 0 0 3px;vertical-align:top}.bt-x:hover{color:var(--red)}
 .chevron.open{transform:none}
 @media(max-width:700px){
-  .bt-hdr{display:none}
+  .bt-hdr,.bt-rng{display:none}
+  .bt-capt-text{display:block}
   .bt-grid{grid-template-columns:repeat(3,1fr);gap:6px}
   .bt-grid>span:first-child{grid-column:1;font-size:20px!important}
   .bt-grid>input.text-mono{grid-column:2/4;font-size:14px!important;padding:8px!important}

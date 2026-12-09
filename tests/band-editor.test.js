@@ -84,3 +84,80 @@ test('editing the 1pt slower limit moves the start of the 0.5pt tier', () => {
   const s = app.S.tournaments[0].settings;
   for (let d = 1; d <= 45; d++) assert.ok(app.getBandPtsForRunner(d, 'A', s).pts > 0, d + 's slower');
 });
+
+// ── caption alignment, warnings and customising ──
+const TID = '1778105189351';
+const stubUi = app => { app.confirm = () => true; app.alert = () => {}; };
+
+test('caption row lines up with the columns (ascending) and flags a skipped level', () => {
+  const app = appWithTournament();
+  const s = app.S.tournaments[0].settings;
+  const html = app.bandCaptionHtml(A(app), 'A', app.btCols(s));
+  assert.ok(html.includes('bt-r-skip'), 'band A has no 3pt tier between 2pt and 4pt');
+  assert.ok(html.includes('no 3pt faster level'));
+  const sentence = app.bandCaptionHtml(A(app), 'A');
+  assert.ok(sentence.indexOf('20–45s slower') < sentence.indexOf('0–19s slower'), 'sentence runs 0.5pt before 1pt');
+  assert.ok(sentence.indexOf('0–20s faster') < sentence.indexOf('81s+ faster'), 'and 2pt before 8pt');
+});
+
+test('warns about a real hole between tiers', () => {
+  const app = appWithTournament();
+  const s = app.S.tournaments[0].settings;
+  A(app).find(b => b.pts === 4).minFaster = 25;   // 2pt ends 20, 4pt now starts 25
+  assert.ok(app.bandCaptionHtml(A(app), 'A', app.btCols(s)).includes('faster 2pt ends at 20s but 4pt starts at 25s'));
+});
+
+test('a new slower level chains in and re-flows its neighbours', () => {
+  const app = appWithTournament();
+  const t = app.S.tournaments[0];
+  t.settings.tierCols = {slower: [0.25, 0.5, 1], faster: [2,3,4,5,6,7,8]};
+  app.btSetSlower(TID, 'A', 0.25, 'to', '60');
+  const lvl = pts => A(app).find(b => b.pts === pts && b.slowerFrom != null);
+  assert.strictEqual(lvl(0.25).slowerFrom, 46);   // starts where 0.5pt (20-45) ends
+  assert.strictEqual(lvl(0.25).slowerTo, 60);
+  app.btSetSlower(TID, 'A', 0.5, 'to', '50');
+  assert.strictEqual(lvl(0.25).slowerFrom, 51);
+});
+
+test('removing a level drops it from every band and the neighbours close the gap', () => {
+  const app = appWithTournament(); stubUi(app);
+  app.btRemoveLevel(TID, 'faster', 4);
+  const s = app.S.tournaments[0].settings;
+  assert.strictEqual(app.btCols(s).faster.includes(4), false);
+  ['A','B','C'].forEach(b => assert.strictEqual(s.bandTable[b].some(x => x.pts === 4), false));
+  assert.strictEqual(A(app).find(b => b.pts === 5).minFaster, 21);   // 2pt ends 20 -> next level starts 21
+});
+
+test('adding and removing a band is saved and survives a reload', () => {
+  const app = appWithTournament(); stubUi(app);
+  app.btAddBand(TID);
+  assert.strictEqual(app.BAND_LABELS.join(''), 'ABCDEFGH');
+  assert.strictEqual(app.BAND_SEC_RANGES.H[0], app.BAND_SEC_RANGES.G[1] + 1);
+  assert.ok(app.S.tournaments[0].settings.bandTable.H.length > 0, 'starts as a copy of band G');
+  const saved = app.localStorage.getItem(app.STORE_KEY);
+  const app2 = loadApp({ [app.STORE_KEY]: saved });
+  assert.strictEqual(app2.BAND_LABELS.join(''), 'ABCDEFGH');
+  assert.strictEqual(app2.suggestBand(app2.BAND_SEC_RANGES.H[0] + 10), 'H');
+  app.btRemoveBand(TID);
+  assert.strictEqual(app.BAND_LABELS.join(''), 'ABCDEFG');
+  assert.strictEqual(app.S.tournaments[0].settings.bandTable.H, undefined);
+});
+
+test('cannot remove a band that still has runners', () => {
+  const app = appWithTournament(); stubUi(app);
+  app.S.runners.push({ id: 1, name: 'x', band: 'G' });
+  app.btRemoveBand(TID);
+  assert.strictEqual(app.BAND_LABELS.join(''), 'ABCDEFG');
+});
+
+test('scoring can be copied between tournaments and saved as the default for new ones', () => {
+  const app = appWithTournament(); stubUi(app);
+  app.S.tournaments[0].settings.bandTable.A.find(b => b.pts === 8).minFaster = 99;
+  app.btSetClubDefault(TID);
+  assert.strictEqual(app.defaultTournamentSettings().bandTable.A.find(b => b.pts === 8).minFaster, 99);
+  app.S.tournaments.push({ id: 2, name: 'T2', settings: app.defaultTournamentSettings() });
+  app.S.tournaments[1].settings.bandTable.A = [{ pts: 2, minFaster: 0, maxFaster: null }];
+  app.document.getElementById = id => (id === 'bt-copy-src-2' ? { value: String(TID) } : null);
+  app.btCopyFrom('2');
+  assert.strictEqual(app.S.tournaments[1].settings.bandTable.A.find(b => b.pts === 8).minFaster, 99);
+});
