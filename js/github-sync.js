@@ -64,6 +64,7 @@ function ghMerge(local, remote) {
   Object.keys(local.tournamentRunners || {}).forEach(function(tid) {
     m.tournamentRunners[tid] = local.tournamentRunners[tid];
   });
+  m.bandDefs = local.bandDefs || remote.bandDefs; m.defaultScoring = local.defaultScoring || remote.defaultScoring;   // club-wide settings: local wins
   m._savedAt = Date.now();
   return m;
 }
@@ -149,6 +150,7 @@ async function ghPull() {
     } else {
       S = remote;
     }
+    applyBandDefs();
     localStorage.setItem(STORE_KEY, JSON.stringify(S));
     if (remote._logo) localStorage.setItem('parkrun_logo', remote._logo);
     else localStorage.removeItem('parkrun_logo');

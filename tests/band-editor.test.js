@@ -161,3 +161,19 @@ test('scoring can be copied between tournaments and saved as the default for new
   app.btCopyFrom('2');
   assert.strictEqual(app.S.tournaments[1].settings.bandTable.A.find(b => b.pts === 8).minFaster, 99);
 });
+
+test('removing the open-ended top level makes the next level open-ended', () => {
+  const app = appWithTournament(); stubUi(app);
+  app.btRemoveLevel(TID, 'faster', 8);
+  const fa = A(app).filter(b => b.minFaster != null).sort((a, b) => b.pts - a.pts);
+  assert.strictEqual(fa[0].maxFaster, null);
+});
+
+test('applyBandDefs re-applies saved bands after S is replaced', () => {
+  const app = appWithTournament(); stubUi(app);
+  app.btAddBand(TID);
+  app.S = JSON.parse(app.localStorage.getItem(app.STORE_KEY));
+  app.BAND_LABELS.length = 7; app.BAND_LABELS.splice(0, 7, 'A','B','C','D','E','F','G');
+  app.applyBandDefs();
+  assert.strictEqual(app.BAND_LABELS.join(''), 'ABCDEFGH');
+});

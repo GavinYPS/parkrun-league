@@ -43,7 +43,9 @@ var S = (function() {
 })();
 
 // Band letters and their time ranges are club-wide and saved in S.bandDefs (they used to reset on reload).
-if (S.bandDefs && S.bandDefs.labels && S.bandDefs.labels.length) {
+// Also called after a cloud load replaces S.
+function applyBandDefs() {
+  if (!(S.bandDefs && S.bandDefs.labels && S.bandDefs.labels.length)) return;
   BAND_LABELS.length = 0;
   S.bandDefs.labels.forEach(function(l) {
     var r = S.bandDefs.ranges && S.bandDefs.ranges[l]; if (!r) return;
@@ -51,5 +53,6 @@ if (S.bandDefs && S.bandDefs.labels && S.bandDefs.labels.length) {
     BAND_LABELS.push(l); BAND_SEC_RANGES[l] = r; BAND_TIME_RANGES[l] = m(r[0]) + '-' + m(r[1]);
   });
 }
+applyBandDefs();
 
 function persist() { try { localStorage.setItem(STORE_KEY, JSON.stringify(S)); } catch(e) {} }

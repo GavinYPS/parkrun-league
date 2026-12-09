@@ -328,9 +328,11 @@ function btRemoveLevel(tid, side, pts) {
   t.settings.tierCols = cols;
   var isMine = function(b) { return b.pts === pts && (side === 'faster' ? b.minFaster != null : b.slowerFrom != null); };
   Object.keys(t.settings.bandTable).forEach(function(band) {
+    var wasOpen = side === 'faster' && t.settings.bandTable[band].some(function(b){ return isMine(b) && b.maxFaster == null; });
     var tbl = t.settings.bandTable[band].filter(function(b){ return !isMine(b); });
     var fa = tbl.filter(function(b){ return b.minFaster != null; }).sort(function(a,b){ return a.pts - b.pts; });
     fa.forEach(function(b, k) { b.minFaster = k === 0 ? 0 : (fa[k-1].maxFaster == null ? b.minFaster : fa[k-1].maxFaster + 1); });
+    if (wasOpen && fa.length) fa[fa.length - 1].maxFaster = null;   // the removed level was open-ended: the new top level takes over so fast runs still score
     var sl = tbl.filter(function(b){ return b.slowerFrom != null; }).sort(function(a,b){ return b.pts - a.pts; });
     sl.forEach(function(b, k) { b.slowerFrom = k === 0 ? 0 : sl[k-1].slowerTo + 1; if (b.slowerTo < b.slowerFrom) b.slowerTo = b.slowerFrom; });
     t.settings.bandTable[band] = tbl;
@@ -352,7 +354,7 @@ function btAddBand(tid) {
 function btRemoveBand(tid) {
   if (BAND_LABELS.length <= 1) return;
   var last = BAND_LABELS[BAND_LABELS.length - 1];
-  if ((JSON.stringify(S.runners) + JSON.stringify(S.tournamentRunners)).indexOf('"band":"' + last + '"') >= 0) { alert('Band ' + last + ' still has runners assigned to it. Move them to another band first.'); return; }
+  if (S.runners.some(function(r) { return r.band === last; })) { alert('Band ' + last + ' still has runners assigned to it. Move them to another band first.'); return; }
   if (!confirm('Remove band ' + last + ' (' + BAND_TIME_RANGES[last] + ') from every tournament?')) return;
   BAND_LABELS.pop(); delete BAND_SEC_RANGES[last]; delete BAND_TIME_RANGES[last];
   S.tournaments.forEach(function(o) { if (o.settings && o.settings.bandTable) delete o.settings.bandTable[last]; });
