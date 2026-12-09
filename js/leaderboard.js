@@ -67,6 +67,8 @@ function renderLeaderboard() {
     return {runner:r, bandPts:bandPts, runs:runs, attendancePts:attendancePts, wildcardPts:wildcardPts, volunteerPts:volunteerPts, bonus:getBonus(runs, ts), total:bandPts + attendancePts + wildcardPts + volunteerPts + getBonus(runs, ts)};
   }).filter(function(s) { return s.runs > 0 || s.volunteerPts > 0 || s.wildcardPts > 0; }).sort(function(a,b) { return b.total - a.total || a.runner.name.localeCompare(b.runner.name); });
 
+  // Competition ranking: equal totals share a position and the next one skips (1, =2, =2, 4).
+  scores.forEach(function(s) { var same = scores.filter(function(x) { return x.total === s.total; }); s.rank = scores.indexOf(same[0]) + 1; s.tied = same.length > 1; });
   lbScores = scores;
   var ts = getTournamentSettings(parseInt(tid));
   var showAttBonus = (ts.attendanceBonus || 0) > 0 && scores.some(function(s) { return s.attendancePts > 0; });
@@ -87,7 +89,7 @@ function renderLeaderboard() {
   var rows = scores.length ? scores.map(function(s, i) {
     var bandColor = s.bandPts > 0 ? 'var(--green)' : s.bandPts < 0 ? 'var(--red)' : 'var(--text)';
     return '<div class="lb-row" style="--lbcols:' + colDef + ';cursor:pointer;" onclick="showRunnerSummary(' + s.runner.id + ')" title="View times: ' + s.runner.name + '">'
-      + '<div class="pos-num" style="' + (posStyles[i] || 'background:var(--bg4);color:var(--text2);font-size:12px;') + '">' + (i+1) + '</div>'
+      + '<div class="pos-num" style="' + (posStyles[s.rank - 1] || 'background:var(--bg4);color:var(--text2);font-size:12px;') + '">' + (s.tied ? '=' : '') + s.rank + '</div>'
       + '<div><div class="lb-name">' + s.runner.name + '</div><div class="lb-sub">' + (s.runner.rid ? 'A' + s.runner.rid + ' &middot; ' : '') + s.runs + ' run' + (s.runs !== 1 ? 's' : '') + '</div></div>'
       + '<div class="lb-pts">'
       + (showAttBonus ? '<div class="text-right lb-pt" data-l="Att." style="color:var(--blue);">+' + s.attendancePts + '</div>' : '')
@@ -96,7 +98,7 @@ function renderLeaderboard() {
       + '<div class="text-right lb-pt" data-l="Bonus" style="color:var(--orange);">' + (s.bonus > 0 ? '+' : '') + s.bonus + '</div>'
       + (showVolBonus ? '<div class="text-right lb-pt" data-l="Vol." style="color:var(--green);">+' + s.volunteerPts + '</div>' : '')
       + '</div>'
-      + '<div class="text-right lb-total" style="color:' + (i === 0 ? 'var(--orange)' : 'var(--text)') + ';">' + s.total + ' <span style="color:var(--text3);font-weight:400;">&rsaquo;</span></div></div>';
+      + '<div class="text-right lb-total" style="color:' + (s.rank === 1 ? 'var(--orange)' : 'var(--text)') + ';">' + s.total + ' <span style="color:var(--text3);font-weight:400;">&rsaquo;</span></div></div>';
   }).join('') : '<div class="notice">No results entered yet.</div>';
 
   area.innerHTML = '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(95px,1fr));gap:10px;margin-bottom:1.25rem;">'
@@ -135,10 +137,10 @@ function showRunnerSummary(rid) {
   });
   var pos = lbScores.findIndex(function(x) { return x.runner.id === r.id; }), me = lbScores[pos];
   if (me) {
-    var ord = pos + 1, sfx = (ord % 100 >= 11 && ord % 100 <= 13) ? 'th' : ['th','st','nd','rd','th','th','th','th','th','th'][ord % 10];
+    var ord = me.rank, sfx = (ord % 100 >= 11 && ord % 100 <= 13) ? 'th' : ['th','st','nd','rd','th','th','th','th','th','th'][ord % 10];
     var parts = [['Speed', me.bandPts, 'var(--text)'], ['Att.', me.attendancePts, 'var(--blue)'], ['Bonus', me.bonus, 'var(--orange)'], ['Wildcard', me.wildcardPts, '#c084fc'], ['Vol.', me.volunteerPts, 'var(--green)']]
       .filter(function(x) { return x[0] === 'Speed' || x[1] !== 0; });
-    html = '<div style="display:flex;align-items:center;gap:8px;margin-bottom:.6rem;"><span style="font-family:Barlow Condensed,sans-serif;font-size:22px;font-weight:800;color:var(--orange);">' + ord + sfx + ' place</span></div>'
+    html = '<div style="display:flex;align-items:center;gap:8px;margin-bottom:.6rem;"><span style="font-family:Barlow Condensed,sans-serif;font-size:22px;font-weight:800;color:var(--orange);">' + (me.tied ? 'Joint ' : '') + ord + sfx + ' place</span></div>'
       + '<div style="display:flex;flex-wrap:wrap;gap:6px;">' + parts.map(function(x) { return '<div style="background:var(--bg3);border-radius:6px;padding:6px 10px;text-align:center;min-width:56px;"><div style="font-size:10px;text-transform:uppercase;letter-spacing:.05em;color:var(--text3);">' + x[0] + '</div><div style="font-size:16px;font-weight:700;color:' + x[2] + ';">' + (x[1] > 0 ? '+' : '') + x[1] + '</div></div>'; }).join('')
       + '<div style="background:var(--bg4);border-radius:6px;padding:6px 10px;text-align:center;min-width:56px;"><div style="font-size:10px;text-transform:uppercase;letter-spacing:.05em;color:var(--text3);">Total</div><div style="font-size:16px;font-weight:800;color:var(--orange);">' + me.total + '</div></div></div>' + html;
   }
