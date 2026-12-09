@@ -44,7 +44,7 @@ function bandCaptionHtml(brackets, band, cols) {
   var slUsed = sl.map(function(b){ return b.pts; }), faUsed = fa.map(function(b){ return b.pts; });
   var row = '<div class="bt-grid bt-rng" style="--bt-n:' + (cols.slower.length + cols.faster.length) + ';"><span></span><span class="bt-r bt-r-lab">Range (s)</span>'
     + cols.slower.map(function(p){ return cell(sl, p, true, slUsed); }).join('')
-    + cols.faster.map(function(p, k){ var h = cell(fa, p, false, faUsed); return k === 0 ? h.replace('class="bt-r ', 'class="bt-r bt-r-div ') : h; }).join('') + '</div>';
+    + cols.faster.map(function(p, k){ var h = cell(fa, p, false, faUsed); return k === 0 ? h.replace('<span', '<span data-div="1"') : h; }).join('') + '</div>';
   // Real holes/overlaps between neighbouring tiers (can come from imported or hand-edited data).
   fa.forEach(function(b, k) { var p = fa[k - 1]; if (p && p.maxFaster != null && b.minFaster !== p.maxFaster + 1) warns.push('faster ' + p.pts + 'pt ends at ' + p.maxFaster + 's but ' + b.pts + 'pt starts at ' + b.minFaster + 's'); });
   sl.forEach(function(b, k) { var p = sl[k - 1]; if (p && b.slowerFrom !== p.slowerTo + 1) warns.push('slower ' + p.pts + 'pt ends at ' + p.slowerTo + 's but ' + b.pts + 'pt starts at ' + b.slowerFrom + 's'); });
@@ -103,20 +103,20 @@ function buildSettingsPanel(tid) {
     '<div class="bt-grid bt-hdr" style="' + gridVar + 'padding:3px 6px 2px;border-bottom:1px solid var(--border2);align-items:center;">'
     + '<span></span><span></span>'
     + '<div style="grid-column:span ' + SLOWER_TIERS.length + ';text-align:center;font-size:11px;font-weight:700;color:' + slowerCol + ';background:' + slowerBg + ';border-radius:3px;padding:3px 0;">▼ Slower than baseline</div>'
-    + '<div style="grid-column:span ' + FASTER_TIERS.length + ';text-align:center;font-size:11px;font-weight:700;color:' + fasterCol + ';background:' + fasterBg + ';border-radius:3px;padding:3px 0;">▲ Faster than baseline</div>'
+    + '<div data-div="1" style="grid-column:span ' + FASTER_TIERS.length + ';text-align:center;font-size:11px;font-weight:700;color:' + fasterCol + ';background:' + fasterBg + ';border-radius:3px;padding:3px 0;">▲ Faster than baseline</div>'
     + '</div>'
     // Row 2: pt labels (each with a small x to drop that level from every band)
     + '<div class="bt-grid bt-hdr" style="' + gridVar + 'padding:2px 6px;border-bottom:1px solid var(--border2);align-items:center;">'
     + '<span style="font-size:11px;color:var(--text3);">Band</span>'
     + '<span style="font-size:11px;color:var(--text3);">Baseline</span>'
     + SLOWER_TIERS.map(function(p){ return '<span style="text-align:center;font-size:12px;font-weight:700;color:' + slowerCol + ';">' + p + 'pt<button class="bt-x" title="Remove the ' + p + 'pt level from every band" onclick="btRemoveLevel(\'' + tid + '\',\'slower\',' + p + ')">&#10005;</button></span>'; }).join('')
-    + FASTER_TIERS.map(function(p){ return '<span style="text-align:center;font-size:12px;font-weight:700;color:' + fasterCol + ';">' + p + 'pt<button class="bt-x" title="Remove the ' + p + 'pt level from every band" onclick="btRemoveLevel(\'' + tid + '\',\'faster\',' + p + ')">&#10005;</button></span>'; }).join('')
+    + FASTER_TIERS.map(function(p){ return '<span style="text-align:center;font-size:12px;font-weight:700;color:' + fasterCol + ';">' + p + 'pt<button class="bt-x" title="Remove the ' + p + 'pt level from every band" onclick="btRemoveLevel(\'' + tid + '\',\'faster\',' + p + ')">&#10005;</button></span>'; }).join('').replace('<span', '<span data-div="1"')
     + '</div>'
     // Row 3: threshold labels
     + '<div class="bt-grid bt-hdr" style="' + gridVar + 'padding:1px 6px;border-bottom:1px solid var(--border2);align-items:center;">'
     + '<span></span><span style="font-size:10px;color:var(--text3);">mm:ss–mm:ss</span>'
     + SLOWER_TIERS.map(function(p){ return '<span style="font-size:10px;color:' + slowerCol + ';text-align:center;">up to s</span>'; }).join('')
-    + FASTER_TIERS.map(function(p){ return '<span style="font-size:10px;color:' + fasterCol + ';text-align:center;">up to s</span>'; }).join('')
+    + FASTER_TIERS.map(function(p){ return '<span style="font-size:10px;color:' + fasterCol + ';text-align:center;">up to s</span>'; }).join('').replace('<span', '<span data-div="1"')
     + '</div>';
 
   var bandRows = bandHdr + BAND_LABELS.map(function(band) {
@@ -132,7 +132,7 @@ function buildSettingsPanel(tid) {
     var fasterCells = FASTER_TIERS.map(function(p) {
       var b = getB(p) || {};
       return mkCell(b.maxFaster != null ? b.maxFaster : null, 'btSetFaster(\'' + tid + '\',\'' + band + '\',' + p + ',\'to\',this.value)', false, false, p);
-    }).join('');
+    }).join('').replace('<label', '<label data-div="1"');
 
     var bi = BAND_LABELS.indexOf(band), prevR = bi > 0 ? BAND_SEC_RANGES[BAND_LABELS[bi - 1]] : null;
     var rangeWarn = prevR && range[0] !== prevR[1] + 1 ? '<div class="bt-warn">&#9888; ' + (range[0] > prevR[1] + 1 ? 'gap: runners between ' + sTime(prevR[1] + 1) + ' and ' + sTime(range[0] - 1) + ' fall in no band' : 'overlaps band ' + BAND_LABELS[bi - 1] + ' (which ends ' + sTime(prevR[1]) + ')') + '</div>' : '';

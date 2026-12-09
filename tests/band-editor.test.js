@@ -217,5 +217,5 @@ test('on-baseline is a faster-tier result, and the range row says so', () => {
   assert.strictEqual(app.getBandPtsForRunner(0, 'A', s).pts, 2);   // 0s counts as the lowest faster tier
   const html = app.bandCaptionHtml(A(app), 'A', app.btCols(s));
   assert.ok(html.includes('bt-r-s">−19 to −1<'), 'slower starts at 1s');
-  assert.strictEqual((html.match(/bt-r-div/g) || []).length, 1, 'one divider, before the first faster level');
+  assert.strictEqual((html.match(/data-div="1"/g) || []).length, 1, 'one divider, before the first faster level');
 });
