@@ -177,3 +177,11 @@ test('applyBandDefs re-applies saved bands after S is replaced', () => {
   app.applyBandDefs();
   assert.strictEqual(app.BAND_LABELS.join(''), 'ABCDEFGH');
 });
+
+test('slower range cells show negative numbers, faster stay positive', () => {
+  const app = appWithTournament();
+  const html = app.bandCaptionHtml(A(app), 'A', app.btCols(app.S.tournaments[0].settings));
+  assert.ok(html.includes('bt-r-s">−20 to −45<'));
+  assert.ok(html.includes('bt-r-s">0 to −19<'));
+  assert.ok(html.includes('bt-r-f">0–20<'));
+});
