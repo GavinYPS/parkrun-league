@@ -28,8 +28,11 @@ function renderLeaderboard() {
   var today = new Date().toISOString().substring(0,10);
   var filterEvs = S.events.filter(function(e) { return String(e.tournamentId) === tid && (!e.date || e.date <= today); });
   var eligibleRunners = getTournamentRunners(parseInt(tid));
+  // Tie-break (on unless switched off in the tournament settings): speed points, then races that scored, then the latest event.
+  var breakTies = getTournamentSettings(parseInt(tid)).tieBreak !== false;
+  var latestEv = filterEvs.filter(function(e) { return !e.wildcard && S.results[e.id] && Object.keys(S.results[e.id]).length; }).sort(function(a, b) { return (a.date || '').localeCompare(b.date || '') || a.runNumber - b.runNumber; }).pop();
   var scores = eligibleRunners.map(function(r) {
-    var bandPts = 0, runs = 0, attendancePts = 0, wildcardPts = 0;
+    var bandPts = 0, runs = 0, attendancePts = 0, wildcardPts = 0, scoring = 0, lastPts = 0;
     filterEvs.forEach(function(ev) {
       var rd = (S.results[ev.id] || {})[r.id];
       if (!isAttended(rd)) return;
@@ -45,6 +48,8 @@ function renderLeaderboard() {
           if (baseline != null && isParkrun(parseInt(tid)) && r.band) {
             var bResult = getBandPtsForRunner(rd.actualSec - baseline, r.band, ts);
             bandPts += bResult.pts;
+            if (bResult.pts > 0) scoring++;
+            if (latestEv && ev.id === latestEv.id) lastPts = bResult.pts;
           }
           runs++;
         }
@@ -64,11 +69,11 @@ function renderLeaderboard() {
         }
       }
     });
-    return {runner:r, bandPts:bandPts, runs:runs, attendancePts:attendancePts, wildcardPts:wildcardPts, volunteerPts:volunteerPts, bonus:getBonus(runs, ts), total:bandPts + attendancePts + wildcardPts + volunteerPts + getBonus(runs, ts)};
-  }).filter(function(s) { return s.runs > 0 || s.volunteerPts > 0 || s.wildcardPts > 0; }).sort(function(a,b) { return b.total - a.total || a.runner.name.localeCompare(b.runner.name); });
+    return {runner:r, scoring:scoring, lastPts:lastPts, bandPts:bandPts, runs:runs, attendancePts:attendancePts, wildcardPts:wildcardPts, volunteerPts:volunteerPts, bonus:getBonus(runs, ts), total:bandPts + attendancePts + wildcardPts + volunteerPts + getBonus(runs, ts)};
+  }).filter(function(s) { return s.runs > 0 || s.volunteerPts > 0 || s.wildcardPts > 0; }).sort(function(a,b) { return b.total - a.total || (breakTies ? b.bandPts - a.bandPts || b.scoring - a.scoring || b.lastPts - a.lastPts : 0) || a.runner.name.localeCompare(b.runner.name); });
 
-  // Competition ranking: equal totals share a position and the next one skips (1, =2, =2, 4).
-  scores.forEach(function(s) { var same = scores.filter(function(x) { return x.total === s.total; }); s.rank = scores.indexOf(same[0]) + 1; s.tied = same.length > 1; });
+  // Competition ranking: runners level on every tie-break share a position and the next one skips (1, =2, =2, 4).
+  scores.forEach(function(s) { var same = scores.filter(function(x) { return x.total === s.total && (!breakTies || (x.bandPts === s.bandPts && x.scoring === s.scoring && x.lastPts === s.lastPts)); }); s.rank = scores.indexOf(same[0]) + 1; s.tied = same.length > 1; });
   lbScores = scores;
   var ts = getTournamentSettings(parseInt(tid));
   var showAttBonus = (ts.attendanceBonus || 0) > 0 && scores.some(function(s) { return s.attendancePts > 0; });
@@ -100,6 +105,7 @@ function renderLeaderboard() {
       + '</div>'
       + '<div class="text-right lb-total" style="color:' + (s.rank === 1 ? 'var(--orange)' : 'var(--text)') + ';">' + s.total + ' <span style="color:var(--text3);font-weight:400;">&rsaquo;</span></div></div>';
   }).join('') : '<div class="notice">No results entered yet.</div>';
+  if (breakTies && scores.some(function(s, i) { return i && scores[i-1].total === s.total && scores[i-1].rank !== s.rank; })) rows += '<div class="u-hint-11-sm" style="margin-top:.5rem;">Level on total points? Order is decided by speed points, then races that scored speed points, then the latest event. Still level = shared position.</div>';
 
   area.innerHTML = '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(95px,1fr));gap:10px;margin-bottom:1.25rem;">'
     + [{label:'Club Runners',value:S.runners.length},{label:'Avg Turnout',value:(filterEvs.filter(function(e){return !e.wildcard;}).length ? Math.floor(scores.reduce(function(n,x){return n+x.runs;},0) / filterEvs.filter(function(e){return !e.wildcard;}).length) : 0) + ' / race'},{label:'Events',value:filterEvs.length}].map(function(m) { return '<div class="metric"><div class="metric-label">' + m.label + '</div><div class="metric-value">' + m.value + '</div>' + '</div>'; }).join('') + '</div>'

@@ -180,6 +180,7 @@ function buildSettingsPanel(tid) {
     + '<div class="ss-label u-mb-0">&#9201; Band Scoring (A–G)</div>'
     + '</div>'
     + '<div style="display:flex;align-items:center;gap:8px;margin-bottom:.5rem;flex-wrap:wrap;"><span class="u-sub-12"><b>Baseline used for scoring</b></span><select onchange="updateBaselineMode(' + tid + ',this.value)" style="padding:5px 8px;font-size:13px;max-width:260px;"><option value="start"' + (s.baselineMode !== 'best' ? ' selected' : '') + '>Start of tournament baseline</option><option value="best"' + (s.baselineMode === 'best' ? ' selected' : '') + '>Best time so far (updates when beaten)</option></select></div>'
+    + '<label style="display:flex;align-items:center;gap:8px;margin-bottom:.5rem;font-size:13px;"><input type="checkbox"' + (s.tieBreak !== false ? ' checked' : '') + ' onchange="updateTieBreak(' + tid + ',this.checked)"/> <span><b>Break ties on the leaderboard</b> &mdash; speed points, then races that scored, then latest event (untick to share positions)</span></label>'
     + '<p class="u-hint-11-sm">Each box is the <b>most seconds</b> slower or faster than the runner&rsquo;s baseline PR that still earns those points; the next tier starts where the previous one ends. Blank = tier not used. A run exactly on baseline (0s) counts as the lowest <b>faster</b> tier; slower starts at 1s. The line under each band spells out the ranges currently in force.</p>'
     + '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:.5rem;align-items:center;">'
     + '<button class="btn btn-sm" onclick="btAddLevel(\'' + tid + '\',\'faster\')">+ Faster level</button>'
@@ -400,6 +401,7 @@ function btUndo(tid) {
 function updateAttendanceBonus(tid, val) { var t = getTournament(tid); if (t) t.settings.attendanceBonus = parseInt(val) || 0; }
 function updateVolunteerBonus(tid, val) { var t = getTournament(tid); if (t) t.settings.volunteerBonus = parseInt(val) || 0; }
 function updateVolunteerMax(tid, val) { var t = getTournament(tid); if (t) t.settings.volunteerMaxSessions = parseInt(val) || 0; }
+function updateTieBreak(tid, on) { var t = getTournament(tid); if (t) t.settings.tieBreak = !!on; }
 function updateBaselineMode(tid, val) { var t = getTournament(tid); if (t) t.settings.baselineMode = val === 'best' ? 'best' : 'start'; }
 function updateWildcardBonus(tid, val) { var t = getTournament(tid); if (t) t.settings.wildcardBonus = parseInt(val) || 0; }
 function updateTier(tid, i, field, val) { var t = getTournament(tid); if (!t) return; t.settings.bonusTiers[i][field] = parseInt(val) || 0; }
