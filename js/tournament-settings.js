@@ -36,11 +36,10 @@ function bandCaptionHtml(brackets, band, cols) {
     var b = list.find(function(x){ return x.pts === pts; });
     if (b) return '<span class="bt-r ' + (isSlower ? 'bt-r-s' : 'bt-r-f') + '">' + (isSlower ? b.slowerFrom + '–' + b.slowerTo : (b.maxFaster == null ? b.minFaster + '+' : b.minFaster + '–' + b.maxFaster)) + '</span>';
     var between = usedPts.some(function(p){ return p < pts; }) && usedPts.some(function(p){ return p > pts; });
-    if (between) warns.push('no ' + pts + 'pt ' + (isSlower ? 'slower' : 'faster') + ' level');
     return '<span class="bt-r bt-r-gap' + (between ? ' bt-r-skip' : '') + '"' + (between ? ' title="No ' + pts + 'pt tier: the levels either side of it cover the range"' : '') + '>' + (between ? 'skipped' : '–') + '</span>';
   }
   var slUsed = sl.map(function(b){ return b.pts; }), faUsed = fa.map(function(b){ return b.pts; });
-  var row = '<div class="bt-grid bt-rng" style="--bt-n:' + (cols.slower.length + cols.faster.length) + ';"><span></span><span class="bt-r bt-r-lab">seconds</span>'
+  var row = '<div class="bt-grid bt-rng" style="--bt-n:' + (cols.slower.length + cols.faster.length) + ';"><span></span><span class="bt-r bt-r-lab">Range (s)</span>'
     + cols.slower.map(function(p){ return cell(sl, p, true, slUsed); }).join('')
     + cols.faster.map(function(p){ return cell(fa, p, false, faUsed); }).join('') + '</div>';
   // Real holes/overlaps between neighbouring tiers (can come from imported or hand-edited data).

@@ -94,7 +94,7 @@ test('caption row lines up with the columns (ascending) and flags a skipped leve
   const s = app.S.tournaments[0].settings;
   const html = app.bandCaptionHtml(A(app), 'A', app.btCols(s));
   assert.ok(html.includes('bt-r-skip'), 'band A has no 3pt tier between 2pt and 4pt');
-  assert.ok(html.includes('no 3pt faster level'));
+  assert.ok(!html.includes('bt-warn'), 'the skipped cell is the only flag, no extra warning line');
   const sentence = app.bandCaptionHtml(A(app), 'A');
   assert.ok(sentence.indexOf('20–45s slower') < sentence.indexOf('0–19s slower'), 'sentence runs 0.5pt before 1pt');
   assert.ok(sentence.indexOf('0–20s faster') < sentence.indexOf('81s+ faster'), 'and 2pt before 8pt');
