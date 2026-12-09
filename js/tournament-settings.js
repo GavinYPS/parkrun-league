@@ -34,7 +34,7 @@ function bandCaptionHtml(brackets, band, cols) {
   // A level with no tier that sits between two used levels is a skipped level (e.g. no 3pt between 2pt and 4pt).
   function cell(list, pts, isSlower, usedPts) {
     var b = list.find(function(x){ return x.pts === pts; });
-    if (b) return '<span class="bt-r ' + (isSlower ? 'bt-r-s' : 'bt-r-f') + '">' + (isSlower ? '−' + b.slowerFrom + '…−' + b.slowerTo : (b.maxFaster == null ? b.minFaster + '+' : b.minFaster + '–' + b.maxFaster)) + '</span>';
+    if (b) return '<span class="bt-r ' + (isSlower ? '−' + b.slowerTo + '…' + (b.slowerFrom ? '−' + b.slowerFrom : '0') : (b.maxFaster == null ? b.minFaster + '+' : b.minFaster + '–' + b.maxFaster)) + '</span>';
     var between = usedPts.some(function(p){ return p < pts; }) && usedPts.some(function(p){ return p > pts; });
     return '<span class="bt-r bt-r-gap' + (between ? ' bt-r-skip' : '') + '"' + (between ? ' title="No ' + pts + 'pt tier: the levels either side of it cover the range"' : '') + '>' + (between ? 'skipped' : '–') + '</span>';
   }
