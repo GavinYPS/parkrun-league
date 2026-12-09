@@ -185,3 +185,28 @@ test('slower range cells show negative numbers, faster stay positive', () => {
   assert.ok(html.includes('bt-r-s">−19 to 0<'));
   assert.ok(html.includes('bt-r-f">0–20<'));
 });
+
+test('a limit that overruns its neighbour is flagged with a yellow warning', () => {
+  const app = appWithTournament();
+  const cap = { innerHTML: '' };
+  app.document.getElementById = id => (id === 'bs-cap-' + TID + '-A' ? cap : null);
+  app.btSetSlower(TID, 'A', 1, 'to', '50');   // 0.5pt used to end at 45, so it has to move to 51
+  assert.ok(cap.innerHTML.includes('bt-warn-y') && cap.innerHTML.includes('0.5pt slower limit moved to 51s'));
+  cap.innerHTML = '';
+  app.btSetSlower(TID, 'A', 1, 'to', '19');   // a clean edit shows nothing yellow
+  assert.ok(!cap.innerHTML.includes('bt-warn-y'));
+});
+
+test('undo puts settings, bands and ranges back to how they were when the panel opened', () => {
+  const app = appWithTournament(); stubUi(app);
+  app.btOrig[TID] = app.btSnapshot();
+  const before = JSON.stringify(app.S.tournaments[0].settings.bandTable);
+  app.btSetSlower(TID, 'A', 1, 'to', '30');
+  app.btAddBand(TID);
+  assert.notStrictEqual(app.btSnapshot(), app.btOrig[TID]);
+  app.btUndo(TID);
+  assert.strictEqual(app.btSnapshot(), app.btOrig[TID]);
+  assert.strictEqual(JSON.stringify(app.S.tournaments[0].settings.bandTable), before);
+  assert.strictEqual(app.BAND_LABELS.join(''), 'ABCDEFG');
+  assert.strictEqual(app.resetBandTable, undefined, 'the Reset-to-defaults action is gone');
+});

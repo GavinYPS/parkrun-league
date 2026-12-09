@@ -1,10 +1,13 @@
 // Per-tournament scoring settings panel
 
+var btOrig = {};   // settings as they were when each panel was opened, for Undo
+
 function toggleTournamentSettings(tid) {
   var bodyEl = document.getElementById('tbody-' + tid); if (!bodyEl) return;
   var existingId = 'settings-panel-' + tid; var existing = document.getElementById(existingId);
   if (existing) { existing.remove(); return; }
   var panel = document.createElement('div'); panel.id = existingId; panel.style.cssText = 'margin-bottom:.75rem;';
+  btOrig[tid] = btSnapshot();
   panel.innerHTML = buildSettingsPanel(tid); bodyEl.prepend(panel);
 }
 
@@ -142,7 +145,7 @@ function buildSettingsPanel(tid) {
       + '</div>' + rangeWarn + '<div class="bs-cap" id="bs-cap-' + tid + '-' + band + '">' + bandCaptionHtml(brackets, band, cols) + '</div></div>';
   }).join('');
 
-  return '<div class="card card-accent u-mb-0"><div class="card-title">Scoring Settings</div>'
+  return '<div class="card card-accent u-mb-0" onchange="var u=document.getElementById(\'bt-undo-' + tid + '\'); if (u) u.disabled = btSnapshot() === btOrig[\'' + tid + '\'];"><div class="card-title">Scoring Settings</div>'
     + '<div class="ss-grid">'
     // Col 1: Attendance + Wildcard
     + '<div>'
@@ -175,7 +178,6 @@ function buildSettingsPanel(tid) {
     + '<div style="border-top:1px solid var(--border);padding-top:1rem;">'
     + '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.5rem;">'
     + '<div class="ss-label u-mb-0">&#9201; Band Scoring (A–G)</div>'
-    + '<button class="btn btn-sm btn-danger u-btn-xs" onclick="resetBandTable(' + tid + ')">Reset</button>'
     + '</div>'
     + '<div style="display:flex;align-items:center;gap:8px;margin-bottom:.5rem;flex-wrap:wrap;"><span class="u-sub-12"><b>Baseline used for scoring</b></span><select onchange="updateBaselineMode(' + tid + ',this.value)" style="padding:5px 8px;font-size:13px;max-width:260px;"><option value="start"' + (s.baselineMode !== 'best' ? ' selected' : '') + '>Start of tournament baseline</option><option value="best"' + (s.baselineMode === 'best' ? ' selected' : '') + '>Best time so far (updates when beaten)</option></select></div>'
     + '<p class="u-hint-11-sm">Each box is the <b>most seconds</b> slower or faster than the runner&rsquo;s baseline PR that still earns those points; the next tier starts where the previous one ends. Blank = tier not used. The line under each band spells out the ranges currently in force.</p>'
@@ -195,6 +197,7 @@ function buildSettingsPanel(tid) {
     + '</div>'
     + '<div style="display:flex;gap:8px;margin-top:1rem;align-items:center;">'
     + '<button class="btn btn-sm btn-primary" onclick="saveSettingsInline(' + tid + ')">Save Settings</button>'
+    + '<button class="btn btn-sm" id="bt-undo-' + tid + '" onclick="btUndo(\'' + tid + '\')" title="Put every setting back to how it was when this panel was opened"' + (btOrig[tid] === undefined || btSnapshot() === btOrig[tid] ? ' disabled' : '') + '>Undo changes</button>'
     + '<span id="settings-saved-' + tid + '" style="font-size:13px;color:var(--green);display:none;">Saved</span>'
     + '<button class="btn btn-sm" onclick="document.getElementById(\'settings-panel-' + tid + '\').remove()" style="margin-left:auto;">Close</button>'
     + '</div></div>';
@@ -274,13 +277,16 @@ function btSetFaster(tid, band, pts, field, val) {
     existing.maxFaster = sec;
   }
   chain = tbl.filter(function(b){ return b.minFaster != null; }).sort(asc);
+  var pushed = [];   // tiers whose own limit was overrun by the edit and had to move: boundary overlap
   chain.forEach(function(b, k) {
+    var moved = false;
     if (k === 0) b.minFaster = 0;
-    else { b.minFaster = chain[k-1].maxFaster == null ? b.minFaster : chain[k-1].maxFaster + 1; if (b.maxFaster != null && b.maxFaster < b.minFaster) b.maxFaster = b.minFaster; }
+    else { b.minFaster = chain[k-1].maxFaster == null ? b.minFaster : chain[k-1].maxFaster + 1; if (b.maxFaster != null && b.maxFaster < b.minFaster) { b.maxFaster = b.minFaster; moved = true; } }
     var inp = document.querySelector('#bands-list-' + tid + ' input[onchange*="btSetFaster(\'' + tid + '\',\'' + band + '\',' + b.pts + ',"]');
     if (inp && inp !== document.activeElement) inp.value = b.maxFaster != null ? b.maxFaster : '';
+    if (moved) { pushed.push(b.pts + 'pt faster limit moved to ' + b.maxFaster + 's (it overlapped the ' + chain[k-1].pts + 'pt limit)'); if (inp) { inp.style.borderColor = '#e6c200'; inp.style.boxShadow = '0 0 0 2px rgba(230,194,0,.45)'; inp.title = 'Overlapped the neighbouring tier, so this limit was moved'; } }
   });
-  var c = document.getElementById('bs-cap-' + tid + '-' + band); if (c) c.innerHTML = bandCaptionHtml(tbl, band, btCols(t.settings));
+  var c = document.getElementById('bs-cap-' + tid + '-' + band); if (c) c.innerHTML = bandCaptionHtml(tbl, band, btCols(t.settings)) + (pushed.length ? '<div class="bt-warn bt-warn-y">&#9888; ' + pushed.join(' &nbsp;&middot;&nbsp; ') + '</div>' : '');
 }
 function btSetSlower(tid, band, pts, field, val) {
   // Slower levels chain outwards from the baseline: the highest-points level runs 0..X s slower and the next level
@@ -298,13 +304,16 @@ function btSetSlower(tid, band, pts, field, val) {
     existing.slowerTo = sec;
   }
   chain = tbl.filter(function(b){ return b.slowerFrom != null; }).sort(desc);
+  var pushed = [];   // tiers whose own limit was overrun by the edit and had to move: boundary overlap
   chain.forEach(function(b, k) {
     b.slowerFrom = k === 0 ? 0 : chain[k-1].slowerTo + 1;
-    if (b.slowerTo < b.slowerFrom) b.slowerTo = b.slowerFrom;
+    var moved = b.slowerTo < b.slowerFrom;
+    if (moved) b.slowerTo = b.slowerFrom;
     var inp = document.querySelector('#bands-list-' + tid + ' input[onchange*="btSetSlower(\'' + tid + '\',\'' + band + '\',' + b.pts + ',"]');
     if (inp && inp !== document.activeElement) inp.value = b.slowerTo;
+    if (moved) { pushed.push(b.pts + 'pt slower limit moved to ' + b.slowerTo + 's (it overlapped the ' + chain[k-1].pts + 'pt limit)'); if (inp) { inp.style.borderColor = '#e6c200'; inp.style.boxShadow = '0 0 0 2px rgba(230,194,0,.45)'; inp.title = 'Overlapped the neighbouring tier, so this limit was moved'; } }
   });
-  var c = document.getElementById('bs-cap-' + tid + '-' + band); if (c) c.innerHTML = bandCaptionHtml(tbl, band, btCols(t.settings));
+  var c = document.getElementById('bs-cap-' + tid + '-' + band); if (c) c.innerHTML = bandCaptionHtml(tbl, band, btCols(t.settings)) + (pushed.length ? '<div class="bt-warn bt-warn-y">&#9888; ' + pushed.join(' &nbsp;&middot;&nbsp; ') + '</div>' : '');
 }
 
 // ── Customising levels and bands ──
@@ -375,11 +384,17 @@ function btSetClubDefault(tid) {
   persist();
   alert('Saved. New tournaments will start with this scoring (existing ones are unchanged).');
 }
-function resetBandTable(tid) {
-  if (!confirm('Reset band scoring to defaults?')) return;
-  var t = getTournament(tid); if (!t) return;
-  t.settings.bandTable = JSON.parse(JSON.stringify(DEFAULT_BAND_TABLE));
-  var p = document.getElementById('settings-panel-' + tid); if (p) p.innerHTML = buildSettingsPanel(tid);
+// Undo: everything the panel can change (all tournaments' settings, band letters and ranges) as one snapshot.
+function btSnapshot() {
+  return JSON.stringify({s: S.tournaments.map(function(t) { return [t.id, t.settings]; }), l: BAND_LABELS, r: BAND_SEC_RANGES});
+}
+function btUndo(tid) {
+  var o = btOrig[tid]; if (o === undefined) return;
+  o = JSON.parse(o);
+  o.s.forEach(function(x) { var t = getTournament(x[0]); if (t) t.settings = x[1]; });
+  BAND_LABELS.length = 0; Object.keys(BAND_SEC_RANGES).forEach(function(k) { delete BAND_SEC_RANGES[k]; }); Object.keys(BAND_TIME_RANGES).forEach(function(k) { delete BAND_TIME_RANGES[k]; });
+  o.l.forEach(function(l) { BAND_LABELS.push(l); BAND_SEC_RANGES[l] = o.r[l]; BAND_TIME_RANGES[l] = sTime(o.r[l][0]) + '-' + sTime(o.r[l][1]); });
+  btSaveBandDefs(); persist(); btRefresh(tid);
 }
 
 function updateAttendanceBonus(tid, val) { var t = getTournament(tid); if (t) t.settings.attendanceBonus = parseInt(val) || 0; }

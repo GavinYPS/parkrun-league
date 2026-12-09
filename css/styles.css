@@ -212,7 +212,7 @@ table tbody tr:hover{background:var(--bg3)}
 .bt-r-s,.bt-r-f{color:var(--text)}.bt-r-lab{text-align:left;font-family:inherit}
 .bt-r-skip{color:var(--orange);border:1px dashed var(--orange);border-radius:3px;cursor:help;font-family:inherit}
 .bt-capt-text{display:none}
-.bt-warn{font-size:11px;color:var(--orange);margin-top:3px;line-height:1.4}
+.bt-warn{font-size:11px;color:var(--orange);margin-top:3px;line-height:1.4}.bt-warn-y{color:#e6c200;background:rgba(230,194,0,.12);border:1px solid rgba(230,194,0,.45);border-radius:3px;padding:2px 6px}
 .bt-x{background:none;border:0;color:var(--text3);cursor:pointer;font-size:9px;padding:0 0 0 3px;vertical-align:top}.bt-x:hover{color:var(--red)}
 .chevron.open{transform:none}
 @media(max-width:700px){
